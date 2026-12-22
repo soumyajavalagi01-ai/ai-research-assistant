@@ -11,7 +11,7 @@ st.set_page_config(
 )
 
 st.title("🤖 AI Multi-Agent Research Assistant")
-st.markdown("**Powered by:** CrewAI + Groq (LLaMA 3.3) + ChromaDB (RAG) + Tavily Search")
+st.markdown("**Powered by:** CrewAI + Groq (GPT-OSS 120B) + ChromaDB (RAG) + Tavily Search")
 st.markdown("---")
 
 with st.expander("⚙️ How This Works"):
@@ -83,7 +83,7 @@ if search_btn:
                 pdf.cell(0, 10, f"Research Report: {topic}", ln=True)
                 pdf.set_font("Arial", "", 10)
                 pdf.cell(0, 8, f"Generated: {datetime.datetime.now().strftime('%Y-%m-%d %H:%M')}", ln=True)
-                pdf.cell(0, 8, "Powered by: CrewAI + Groq (LLaMA 3.3) + ChromaDB RAG", ln=True)
+                pdf.cell(0, 8, "Powered by: CrewAI + Groq (GPT-OSS 120B) + ChromaDB RAG", ln=True)
                 pdf.ln(5)
                 pdf.set_font("Arial", "", 11)
                 clean_report = result["report"].encode("latin-1", "replace").decode("latin-1")
@@ -106,8 +106,11 @@ if search_btn:
                 )
 
             except Exception as e:
-                st.error(f"❌ Error: {str(e)}")
-                st.info("💡 Check your API keys in the .env file")
+                if "429" in str(e) or "rate_limit" in str(e):
+                    st.warning("⏳ The free AI quota is used up for now. Please try again in 20-30 minutes.")
+                else:
+                    st.error(f"❌ Error: {str(e)}")
+                    st.info("💡 Check your API keys in the .env file")
 
 st.markdown("---")
-st.markdown("Built with ❤️ using **CrewAI** | **Groq LLaMA 3.3** | **ChromaDB (RAG)** | **Tavily Search** | **Streamlit**")
+st.markdown("Built with ❤️ using **CrewAI** | **Groq GPT-OSS 120B** | **ChromaDB (RAG)** | **Tavily Search** | **Streamlit**")

@@ -38,7 +38,7 @@ def run_research(topic: str) -> dict:
 
     # ── STEP 3: RAG RETRIEVAL ──
     status_updates.append("🔎 Retrieving most relevant chunks (Semantic Search)...")
-    relevant_chunks = retrieve_relevant_chunks(collection, topic, top_k=6)
+    relevant_chunks = retrieve_relevant_chunks(collection, topic, top_k=4)
 
     # Format chunks for agents
     context = "\n\n".join([
@@ -55,74 +55,174 @@ def run_research(topic: str) -> dict:
 
     # ── STEP 5: CREATE TASKS ──
     research_task = Task(
-        description=f"""
-        Research the following topic thoroughly: "{topic}"
-        
-        You have access to the following web-sourced information retrieved via RAG:
-        {context}
-        
-        Your job:
-        1. Review all the provided information
-        2. Identify the most important and recent facts
-        3. Note the key sources
-        4. Prepare a comprehensive research summary
-        
-        Output: A detailed research summary with key facts and sources.
-        """,
-        agent=researcher,
-        expected_output="A comprehensive research summary with key facts and sources about the topic."
+    description=f"""
+    Research the following topic: "{topic}"
+
+    You MUST use only the web-sourced information provided below.
+
+    RETRIEVED INFORMATION:
+    {context}
+
+    Follow these rules strictly:
+
+    1. Read all retrieved information carefully.
+    2. Extract only facts explicitly supported by the retrieved information.
+    3. Do not use your own background knowledge to fill missing information.
+    4. Do not introduce technical terms, algorithms, statistics,
+       examples, dates, or claims that are not present in the sources.
+    5. For every important finding, identify the supporting source.
+    6. Preserve the original source title and URL exactly as provided.
+    7. If a source excerpt is incomplete, do not guess what the missing
+       information contains.
+    8. If information is insufficient, explicitly state that.
+    9. Do not invent sources, URLs, quotations, or references.
+    10. Avoid repeating the same finding.
+
+    Use this output structure:
+
+    ## Topic Overview
+    Explain the topic using only supported information.
+
+    ## Key Findings
+    List 5-7 findings, if sufficient evidence is available.
+    Attach the supporting source title and URL to each finding.
+
+    ## Supporting Evidence
+    Include relevant information from the retrieved sources.
+
+    ## Evidence Gaps
+    Identify missing, incomplete, or unsupported information.
+
+    ## Sources
+    List only the sources present in the retrieved information.
+
+    Accuracy and source traceability are more important than report length.
+    """,
+    agent=researcher,
+    expected_output=(
+        "An evidence-based research summary containing verified findings, "
+        "supporting source titles and URLs, evidence gaps, and sources."
     )
+)
 
     analysis_task = Task(
-        description=f"""
-        Analyze the research findings about "{topic}".
-        
-        Based on the researcher's summary:
-        1. Extract the top 5-7 key insights
-        2. Identify any trends or patterns
-        3. Highlight the most important statistics or facts
-        4. Organize findings by theme or category
-        5. Note any conflicting information or gaps
-        
-        Output: A structured analysis with key insights and organized findings.
-        """,
-        agent=analyst,
-        expected_output="Structured analysis with key insights, trends, and organized findings."
-    )
+    description=f"""
+    Analyze the research findings about "{topic}".
 
+    ORIGINAL RETRIEVED RESEARCH CONTEXT:
+    {context}
+
+    Use the Researcher's summary and original retrieved information.
+
+    Follow these rules strictly:
+
+    1. Analyze only information explicitly supported by the sources.
+    2. Do not introduce facts from your own knowledge.
+    3. Do not invent technical terms, algorithms, statistics,
+       examples, comparisons, or conclusions.
+    4. Verify every finding against the original retrieved information.
+    5. For every finding, identify its supporting source title and URL.
+    6. If a claim has no direct supporting evidence, exclude it.
+    7. Do not assume incomplete source excerpts contain missing information.
+    8. Identify conflicting information and evidence gaps.
+    9. Do not create new sources or modify source URLs.
+
+    Output structure:
+
+    ## Verified Key Insights
+    List 5-7 insights if sufficient evidence exists.
+    Include supporting source titles and URLs.
+
+    ## Important Findings
+    Organize verified findings by theme.
+
+    ## Evidence Gaps
+    Explain what cannot be established from the available sources.
+
+    ## Conflicting Information
+    Identify any contradictions, if present.
+
+    Accuracy and evidence traceability are more important
+    than producing a large number of insights.
+    """,
+    agent=analyst,
+    context=[research_task],
+    expected_output=(
+        "An evidence-based analysis containing verified insights, "
+        "supporting sources, and evidence gaps."
+    )
+)
+
+    
     writing_task = Task(
-        description=f"""
-        Write a professional research report on "{topic}".
-        
-        Use the research and analysis provided by your team.
-        Structure the report exactly as follows:
+    description=f"""
+    Write a professional, evidence-based research report on "{topic}".
 
-        # Research Report: {topic}
+    ORIGINAL RETRIEVED RESEARCH CONTEXT:
+    {context}
 
-        ## Executive Summary
-        (2-3 sentences overview)
+    Use the Researcher's summary and Analyst's findings.
+    Verify factual claims against the original retrieved context.
 
-        ## Key Findings
-        (5-7 bullet points of most important findings)
+    STRICT RULES:
 
-        ## Detailed Analysis
-        (3-4 paragraphs with in-depth discussion)
+    1. Use only facts supported by the retrieved research.
+    2. Do not use your own background knowledge.
+    3. Do not invent statistics, dates, examples, technical details,
+       comparisons, or conclusions.
+    4. Every important factual claim must have a traceable source.
+    5. Cite sources using their exact titles.
+    6. Never create arbitrary numbered citations such as [1], [2], [3].
+    7. Never invent or modify source titles and URLs.
+    8. If evidence is insufficient, explicitly mention the limitation.
+    9. Do not treat an incomplete source excerpt as complete evidence.
+    10. Do not repeat unsupported claims from previous agents.
+    11. Do not claim that RAG guarantees factual accuracy or eliminates
+        hallucinations unless the retrieved evidence explicitly supports it.
 
-        ## Trends & Insights
-        (Current trends and future outlook)
+    CITATION FORMAT:
 
-        ## Conclusion
-        (Summary and final thoughts)
+    After each important finding, include:
+    [Source: Exact source title | URL: Exact original URL]
 
-        ## Sources
-        (List the web sources used)
+    In the Sources section, list only sources present in the
+    original retrieved research context.
 
-        Make it professional, clear, and comprehensive.
-        """,
-        agent=writer,
-        expected_output="A complete professional research report with all sections filled."
+    REPORT STRUCTURE:
+
+    # Research Report: {topic}
+
+    ## Executive Summary
+    Summarize the verified findings.
+
+    ## Key Findings
+    Present important findings with their source citations.
+
+    ## Detailed Analysis
+    Explain the findings using available evidence.
+
+    ## Trends & Insights
+    Include only trends directly supported by the research.
+    Mention evidence gaps.
+
+    ## Conclusion
+    Summarize the verified findings without introducing new claims.
+
+    ## Sources
+    List the exact source titles and URLs used in the report.
+
+    Before submitting, verify that every factual claim is supported
+    by the retrieved research.
+
+    Accuracy and source traceability are more important than report length.
+    """,
+    agent=writer,
+    context=[research_task, analysis_task],
+    expected_output=(
+        "A professional evidence-based research report with verified "
+        "findings, traceable source citations, and evidence gaps."
     )
-
+)
     # ── STEP 6: RUN CREW ──
     status_updates.append("⚙️ Running Multi-Agent pipeline (Researcher → Analyst → Writer)...")
 
@@ -137,12 +237,19 @@ def run_research(topic: str) -> dict:
     status_updates.append("✅ Research report generated successfully!")
 
     return {
-        "report": str(result),
-        "sources": [r["url"] for r in search_results],
-        "chunks_stored": chunks_stored,
-        "chunks_retrieved": len(relevant_chunks),
-        "status_updates": status_updates
-    }
+    "report": str(result),
+    "sources": [r["url"] for r in search_results],
+
+    "retrieved_contexts": [
+        c["content"] for c in relevant_chunks
+    ],
+
+    "retrieved_chunks": relevant_chunks,
+
+    "chunks_stored": chunks_stored,
+    "chunks_retrieved": len(relevant_chunks),
+    "status_updates": status_updates
+}
 
 
 def test_crew():
