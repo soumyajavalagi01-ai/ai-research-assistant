@@ -11,3 +11,4 @@ fpdf2
 groq
 tiktoken==0.5.2
 setuptools==68.0.0
+tokenizers==0.20.3
